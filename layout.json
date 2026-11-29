@@ -1,111 +1,111 @@
 {
-"v": 1,
-"items": [
-{
-"id": "t1",
-"del": true,
-"rev": 2
-},
-{
-"id": "t2",
-"del": true,
-"rev": 2
-},
-{
-"id": "t3",
-"del": true,
-"rev": 2
-},
-{
-"id": "t4",
-"del": true,
-"rev": 2
-},
-{
-"id": "t5",
-"del": true,
-"rev": 2
-},
-{
-"id": "rasik25",
-"t": "sofa",
-"n": "RASIK ソファ 2.5人掛け（グレー）",
-"w": 159,
-"d": 72,
-"h": 73.5,
-"c": "#9b9a96",
-"rev": 2,
-"url": "https://www.amazon.co.jp/dp/B0CH8MMBW2",
-"memo": "幅159×奥行72×高さ73.5cm・脚ナチュラル。3Dは商品写真からAIで作成（個人利用）",
-"pos": {
-"p1": {
-"x": 2.44,
-"z": 4.25,
-"r": 270
-}
-},
-"model": "models/rasik25.glb",
-"lc": "#c9a77c",
-"legh": 12
-},
-{
-"id": "lgoled55",
-"t": "tvstand",
-"n": "LG 有機EL 55型＋タンスのゲン 壁寄せスタンド",
-"w": 122.8,
-"d": 48,
-"h": 120,
-"c": "#f2f1ee",
-"rev": 1,
-"url": "https://www.amazon.co.jp/dp/B0924R6JSQ",
-"memo": "テレビ幅122.8cm（OLED55B1PJA）／スタンド 幅70×奥行48×高さ110〜169cm・白。テレビ上端120cmで仮置き",
-"pos": {
-"p1": {
-"x": 4.95,
-"z": 4.25,
-"r": 90
-}
-}
-},
-{
-"id": "na-lx127fl",
-"t": "drum",
-"n": "パナソニック ドラム式洗濯乾燥機 NA-LX127FL（左開き）",
-"w": 63.9,
-"d": 73.2,
-"h": 106,
-"c": "#f1f1ef",
-"rev": 1,
-"url": "https://panasonic.jp/wash/products/NA-LX127FL.html",
-"memo": "幅63.9（ホース除く60.4）×奥行73.2×高さ106cm。上に30cm以上の空きが必要",
-"pos": {
-"p1": {
-"x": 3.09,
-"z": 0.46,
-"r": 0
-}
-}
-},
-{
-"id": "landelutz-q",
-"t": "bed",
-"n": "ランデルッツ 跳ね上げベッド クイーン（SS×2）",
-"w": 166,
-"d": 209,
-"h": 50,
-"hb": 80,
-"c": "#e9e6df",
-"fc": "#f4f3ef",
-"rev": 2,
-"url": "https://e-kinoshita.net/SHOP/500041002.html",
-"memo": "幅166×奥行209×高さ80cm（フレームのみ・縦開き）。色：ホワイト",
-"pos": {
-"p1": {
-"x": 0.9,
-"z": 6.69,
-"r": 180
-}
-}
-}
-]
+ "v": 1,
+ "items": [
+  {
+   "id": "t1",
+   "del": true,
+   "rev": 2
+  },
+  {
+   "id": "t2",
+   "del": true,
+   "rev": 2
+  },
+  {
+   "id": "t3",
+   "del": true,
+   "rev": 2
+  },
+  {
+   "id": "t4",
+   "del": true,
+   "rev": 2
+  },
+  {
+   "id": "t5",
+   "del": true,
+   "rev": 2
+  },
+  {
+   "id": "rasik25",
+   "t": "sofa",
+   "n": "RASIK ソファ 2.5人掛け（グレー）",
+   "w": 159,
+   "d": 72,
+   "h": 73.5,
+   "c": "#9b9a96",
+   "rev": 3,
+   "url": "https://www.amazon.co.jp/dp/B0CH8MMBW2",
+   "memo": "幅159×奥行72×高さ73.5cm・脚ナチュラル。3Dは商品写真からAIで作成（個人利用）",
+   "pos": {
+    "p1": {
+     "x": 3.2,
+     "z": 4.25,
+     "r": 270
+    }
+   },
+   "model": "models/rasik25.glb",
+   "lc": "#c9a77c",
+   "legh": 12
+  },
+  {
+   "id": "lgoled55",
+   "t": "tvstand",
+   "n": "LG 有機EL 55型＋タンスのゲン 壁寄せスタンド",
+   "w": 122.8,
+   "d": 48,
+   "h": 120,
+   "c": "#f2f1ee",
+   "rev": 2,
+   "url": "https://www.amazon.co.jp/dp/B0924R6JSQ",
+   "memo": "テレビ幅122.8cm（OLED55B1PJA）／スタンド 幅70×奥行48×高さ110〜169cm・白。テレビ上端120cmで仮置き",
+   "pos": {
+    "p1": {
+     "x": 5.71,
+     "z": 4.25,
+     "r": 90
+    }
+   }
+  },
+  {
+   "id": "na-lx127fl",
+   "t": "drum",
+   "n": "パナソニック ドラム式洗濯乾燥機 NA-LX127FL（左開き）",
+   "w": 63.9,
+   "d": 73.2,
+   "h": 106,
+   "c": "#f1f1ef",
+   "rev": 2,
+   "url": "https://panasonic.jp/wash/products/NA-LX127FL.html",
+   "memo": "幅63.9（ホース除く60.4）×奥行73.2×高さ106cm。上に30cm以上の空きが必要",
+   "pos": {
+    "p1": {
+     "x": 3.85,
+     "z": 0.46,
+     "r": 0
+    }
+   }
+  },
+  {
+   "id": "landelutz-q",
+   "t": "bed",
+   "n": "ランデルッツ 跳ね上げベッド クイーン（SS×2）",
+   "w": 166,
+   "d": 209,
+   "h": 50,
+   "hb": 80,
+   "c": "#e9e6df",
+   "fc": "#f4f3ef",
+   "rev": 3,
+   "url": "https://e-kinoshita.net/SHOP/500041002.html",
+   "memo": "幅166×奥行209×高さ80cm（フレームのみ・縦開き）。色：ホワイト",
+   "pos": {
+    "p1": {
+     "x": 0.9,
+     "z": 6.69,
+     "r": 180
+    }
+   }
+  }
+ ]
 }
