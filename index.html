@@ -133,6 +133,7 @@
 <dialog id="dlgProp">
   <h3 id="dpName"></h3>
   <div class="pcard" id="dpCard"></div>
+  <div class="pcard" id="dpCost" style="margin-top:12px"></div>
   <p style="font-size:12px;color:var(--sub);margin-top:10px">ほかの物件を見る</p>
   <div class="plist" id="dpList"></div>
   <p style="display:flex;gap:6px;justify-content:flex-end"><button id="dpCmp" class="on">物件をくらべる</button><button id="dpClose">閉じる</button></p>
@@ -659,10 +660,37 @@ $('shClose').onclick=()=>$('dlgShare').close();
 $('aboutNote').textContent=P.note||'図面からの推定値です。';
 const esc=v=>escapeHtml(v);
 function detailRows(d){ return Object.entries(d||{}).map(([k,v])=>`<tr><th>${esc(k)}</th><td>${Array.isArray(v)?v.map(esc).join('<br>'):esc(v)}</td></tr>`).join(''); }
+// 初期費用の目安（入居日で日割りが変わる）
+const man=v=>(v/10000).toFixed(1)+'万円';
+function costCalc(Q,moveStr){
+  const c=Q.cost; if(!c) return null;
+  const month=c.rent+(c.fee||0), rows=[];
+  const d=new Date((moveStr||c.movein||'')+'T00:00:00');
+  rows.push(['敷金',c.deposit||0,'']); rows.push(['礼金',c.key||0,'']);
+  if(!isNaN(d)){ const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(), days=last-d.getDate()+1;
+    rows.push([`${d.getMonth()+1}月の日割り家賃（${days}日分）`,Math.round(month*days/last),'']);
+    rows.push([`${(d.getMonth()+1)%12+1}月分の家賃（前家賃）`,month,'']); }
+  else rows.push(['前家賃（1か月分）',month,'']);
+  const bro = c.brokerage!=null ? c.brokerage : Math.round(c.rent*1.1);
+  rows.push(['仲介手数料',bro, c.brokerage!=null?'':'想定：家賃1か月＋税（不動産会社に要確認・交渉で下がることも）']);
+  if(c.guarantee_rate) rows.push(['保証会社（初回）',Math.round(month*c.guarantee_rate),`月々の合計の${Math.round(c.guarantee_rate*100)}%`]);
+  if(c.insurance) rows.push(['火災保険',c.insurance,'']);
+  for(const [n,v] of (c.others||[])) rows.push([n,v,'']);
+  return {rows,total:rows.reduce((a,r)=>a+r[1],0)};
+}
+function renderCost(moveStr){
+  const r=costCalc(P,moveStr); if(!r){ $('dpCost').innerHTML=''; return; }
+  $('dpCost').innerHTML=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:15px">初期費用の目安</b>
+    <label style="font-size:12px;color:var(--sub)">入居日 <input type="date" id="moveIn" value="${esc(moveStr||P.cost.movein||'')}" style="font:inherit;font-size:13px;padding:4px;border:1px solid var(--line);border-radius:6px"></label></div>
+    <table style="margin-top:6px">${r.rows.map(([n,v,note])=>`<tr><th style="white-space:normal">${esc(n)}</th><td style="text-align:right"><b style="white-space:nowrap">${v.toLocaleString()}円</b>${note?`<br><small style="color:var(--sub)">${esc(note)}</small>`:''}</td></tr>`).join('')}
+    <tr><th style="color:var(--ink);font-weight:700;white-space:normal">合計（目安）</th><td style="text-align:right;font-weight:700;font-size:16px;color:var(--acc)">約${man(r.total)}</td></tr></table>
+    <small style="color:var(--sub)">募集ページの金額からの計算です。家具・引っ越し代は入っていません。</small>`;
+  $('moveIn').onchange=e=>renderCost(e.target.value);
+}
 function openProp(){
   $('dpName').textContent=P.name; $('dpCard').innerHTML=`<table>${detailRows(P.detail)||'<tr><td>物件情報はまだありません</td></tr>'}</table>`;
   $('dpList').innerHTML=''; PROPS.forEach(x=>{ const b=document.createElement('button'); b.className=x.id===PID?'cur':''; b.innerHTML=`<b>${esc(x.name)}</b><br><small>${esc(x.info||'')}</small>`; b.onclick=()=>{ if(x.id!==PID) location.href=location.pathname+'?p='+x.id; else $('dlgProp').close(); }; $('dpList').appendChild(b); });
-  $('dlgProp').showModal();
+  renderCost(); $('dlgProp').showModal();
 }
 const yen=s=>{ const m=String(s||'').replace(/,/g,'').match(/([\d.]+)\s*(万)?/); return m? +m[1]*(m[2]?10000:1) : NaN; };
 const walk=a=>Math.min(...[].concat(a||[]).map(s=>{const m=String(s).match(/徒歩\s*(\d+)/); return m?+m[1]:99;}));
@@ -677,6 +705,8 @@ async function openCmp(){
     let bi=-1; if(num && ps.length>1){ const ns=vals.map(num); const ok=ns.filter(isFinite); if(ok.length){ const t=best==='min'?Math.min(...ok):Math.max(...ok); bi=ns.indexOf(t); } }
     h+=`<tr><th>${esc(label)}</th>`+vals.map((v,i)=>`<td class="${i===bi?'best':''}">${v==null?'—':Array.isArray(v)?v.map(esc).join('<br>'):esc(v)}</td>`).join('')+'</tr>';
   }
+  { const tot=ps.map(q=>{const r=costCalc(q); return r?r.total:NaN;}); if(tot.some(isFinite)){ const ok=tot.filter(isFinite), bi=ps.length>1?tot.indexOf(Math.min(...ok)):-1;
+    h=h.replace('<tbody>','<tbody><tr><th>初期費用の目安</th>'+tot.map((t,i)=>`<td class="${i===bi?'best':''}">${isFinite(t)?'約'+man(t):'—'}</td>`).join('')+'</tr>'); } }
   $('cmpTable').innerHTML=h+'</tbody>'; $('dlgCmp').showModal();
 }
 $('bProp').onclick=openProp; $('mProp').onclick=openProp; $('dpClose').onclick=()=>$('dlgProp').close();
