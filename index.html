@@ -136,7 +136,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('view').appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d0c0, 1.1));
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d0c0, 1.5));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(ROOM_W/2 + 3, 8, ROOM_D + 2);
 sun.target.position.set(ROOM_W/2, 0, ROOM_D/2);
@@ -146,11 +146,43 @@ scene.add(sun, sun.target);
 
 const room = new THREE.Group(); room.name = 'room'; scene.add(room);
 const mat = (c, o={}) => new THREE.MeshStandardMaterial({color:c, roughness:.85, ...o});
+
+// ── 写真に合わせた質感（キャンバスで描く） ──
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function canvasTex(px, draw){ const c=document.createElement('canvas'); c.width=c.height=px; draw(c.getContext('2d'),px); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; return t; }
+// 床：グレージュの木目フローリング（1枚=幅15cm、1.2m四方で1タイル）
+const TEX_WOOD = canvasTex(1024,(g,P)=>{
+  const rows=8, rh=P/rows;
+  for(let r=0;r<rows;r++){
+    let x=-rnd(0,P*.6);
+    while(x<P){
+      const len=P*rnd(.55,.95);
+      const L=rnd(67,73), base=`hsl(${rnd(28,36)},${rnd(10,16)}%,${L}%)`;
+      g.fillStyle=base; g.fillRect(x,r*rh,len,rh);
+      for(let k=0;k<14;k++){ g.strokeStyle=`hsla(30,15%,${L-rnd(6,16)}%,${rnd(.08,.25)})`; g.lineWidth=rnd(1,3); const y=r*rh+rnd(4,rh-4); g.beginPath(); g.moveTo(x,y); g.bezierCurveTo(x+len*.3,y+rnd(-6,6),x+len*.6,y+rnd(-6,6),x+len,y+rnd(-4,4)); g.stroke(); }
+      g.fillStyle='rgba(70,60,50,.35)'; g.fillRect(x,r*rh,2,rh);
+      x+=len;
+      if(x>P){ /* 端は次タイルに続く */ }
+    }
+    g.fillStyle='rgba(70,60,50,.3)'; g.fillRect(0,r*rh,P,2);
+  }
+});
+const TEX_TILE = canvasTex(512,(g,P)=>{ const n=4,s=P/n; for(let i=0;i<n;i++)for(let j=0;j<n;j++){ g.fillStyle=`hsl(40,6%,${rnd(84,89)}%)`; g.fillRect(i*s,j*s,s,s);} g.strokeStyle='rgba(120,115,105,.45)'; g.lineWidth=3; for(let i=0;i<=n;i++){g.beginPath();g.moveTo(i*s,0);g.lineTo(i*s,P);g.stroke();g.beginPath();g.moveTo(0,i*s);g.lineTo(P,i*s);g.stroke();} });
+const TEX_BATH = canvasTex(512,(g,P)=>{ g.fillStyle='#cfd1d2'; g.fillRect(0,0,P,P); for(let k=0;k<4000;k++){ g.fillStyle=`rgba(255,255,255,${rnd(0,.25)})`; g.fillRect(rnd(0,P),rnd(0,P),2,2);} g.strokeStyle='rgba(90,95,100,.35)'; g.lineWidth=2; for(let i=0;i<=8;i++){g.beginPath();g.moveTo(i*P/8,0);g.lineTo(i*P/8,P);g.stroke();g.beginPath();g.moveTo(0,i*P/8);g.lineTo(P,i*P/8);g.stroke();} });
+const TEX_BALC = canvasTex(512,(g,P)=>{ const n=4,s=P/n; for(let i=0;i<n;i++)for(let j=0;j<n;j++){ g.fillStyle=`hsl(35,5%,${rnd(66,72)}%)`; g.fillRect(i*s,j*s,s,s);} g.strokeStyle='rgba(80,78,72,.5)'; g.lineWidth=4; for(let i=0;i<=n;i++){g.beginPath();g.moveTo(i*s,0);g.lineTo(i*s,P);g.stroke();g.beginPath();g.moveTo(0,i*s);g.lineTo(P,i*s);g.stroke();} });
+const TEX_LOUVER = canvasTex(512,(g,P)=>{ g.fillStyle='#b98a5c'; g.fillRect(0,0,P,P); const n=10; for(let i=0;i<n;i++){ const y=i*P/n; g.fillStyle=`hsl(30,${rnd(38,46)}%,${rnd(50,58)}%)`; g.fillRect(0,y+4,P,P/n-8); g.fillStyle='rgba(60,40,20,.45)'; g.fillRect(0,y+P/n-6,P,5);} });
+const TEX_MESH = canvasTex(256,(g,P)=>{ g.clearRect(0,0,P,P); g.strokeStyle='rgba(70,70,70,.9)'; g.lineWidth=3; const n=8; for(let i=-n;i<=2*n;i++){ g.beginPath(); g.moveTo(i*P/n,0); g.lineTo(i*P/n+P,P); g.stroke(); g.beginPath(); g.moveTo(i*P/n,0); g.lineTo(i*P/n-P,P); g.stroke(); } });
+const TEX_MARBLE = canvasTex(512,(g,P)=>{ g.fillStyle='#f1f0ee'; g.fillRect(0,0,P,P); for(let k=0;k<26;k++){ g.strokeStyle=`rgba(140,140,145,${rnd(.08,.3)})`; g.lineWidth=rnd(1,4); g.beginPath(); let x=rnd(0,P),y=0; g.moveTo(x,y); while(y<P){ x+=rnd(-40,40); y+=rnd(20,60); g.lineTo(x,y);} g.stroke(); } });
+function texMat(tex, tileM, w, d, o={}){ const t=tex.clone(); t.needsUpdate=true; t.repeat.set(w/tileM, d/tileM); return new THREE.MeshStandardMaterial({map:t, roughness:.7, ...o}); }
+
 const M = {
-  wood: mat(0xcbb59a), tile: mat(0xe9e7e2), wall: mat(0xfbfaf7), wallTop: mat(0x9b958a),
-  glass: mat(0x9ecbe0,{transparent:true,opacity:.35,roughness:.1}), fix: mat(0xffffff,{roughness:.4}),
-  steel: mat(0xb9bcbf,{metalness:.4,roughness:.4}), conc: mat(0xc9c6bf), stair: mat(0xbfa98d), dark: mat(0x6f6a62)
+  wall: mat(0xf7f6f2,{roughness:.95}), wallTop: mat(0x8f8a80), base: mat(0xdedad3),
+  glass: mat(0xbfdcea,{transparent:true,opacity:.28,roughness:.05,metalness:.1}), frame: mat(0x5a5b5d,{metalness:.5,roughness:.4}),
+  doorFrame: mat(0xf0efec,{roughness:.6}), fix: mat(0xffffff,{roughness:.35}), cab: mat(0xf4f3f0,{roughness:.5}),
+  counter: mat(0x8d8c88,{roughness:.45}), steel: mat(0xc8cacc,{metalness:.7,roughness:.3}), black: mat(0x222222,{roughness:.4}),
+  tub: mat(0xd9dadb,{roughness:.3}), stair: null, dark: mat(0x6f6a62), ac: mat(0xfafafa,{roughness:.4}), mirror: mat(0xdfe8ec,{metalness:.9,roughness:.05})
 };
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 
 function box(w,h,d,material,x,y,z,parent=room){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
@@ -158,50 +190,55 @@ function box(w,h,d,material,x,y,z,parent=room){
 }
 // 床（部屋ごと）
 const floors = [
-  ['LDK',     272,150,517,527, M.wood, 'LDK 10帖'],
-  ['hall',    190,150,272,262, M.wood, ''],
-  ['landing', 125, 82,252,150, M.wood, ''],
-  ['toilet',  125, 16,252, 82, M.tile, 'トイレ'],
-  ['wash',    252, 16,387,150, M.tile, '洗面所'],
-  ['bath',    387, 16,517,150, M.tile, '浴室'],
-  ['wic',     190,262,272,350, M.wood, 'WIC'],
-  ['bed',     125,375,272,594, M.wood, '洋室 5帖'],
-  ['bed2',    190,350,272,375, M.wood, ''],
+  ['LDK',     272,150,517,527, 'wood', 'LDK 10帖'],
+  ['hall',    190,150,272,262, 'wood', ''],
+  ['landing', 125, 82,252,150, 'wood', ''],
+  ['toilet',  125, 16,252, 82, 'tile', 'トイレ'],
+  ['wash',    252, 16,387,150, 'tile', '洗面所'],
+  ['bath',    387, 16,517,150, 'bath', '浴室'],
+  ['wic',     190,262,272,350, 'wood', 'WIC'],
+  ['bed',     125,375,272,594, 'wood', '洋室 5帖'],
+  ['bed2',    190,350,272,375, 'wood', ''],
 ];
-for (const [n,x1,y1,x2,y2,m,label] of floors){
+const floorMat=(k,w,d)=> k==='wood'?texMat(TEX_WOOD,1.2,w,d,{roughness:.55}) : k==='bath'?texMat(TEX_BATH,1.2,w,d,{roughness:.6}) : texMat(TEX_TILE,1.2,w,d,{roughness:.5});
+for (const [n,x1,y1,x2,y2,k,label] of floors){
   const w = mx(x2)-mx(x1), d = mz(y2)-mz(y1);
-  const f = box(w,.02,d,m,(mx(x1)+mx(x2))/2,-.01,(mz(y1)+mz(y2))/2); f.castShadow=false; f.userData.floor=true;
+  const f = box(w,.02,d,floorMat(k,w,d),(mx(x1)+mx(x2))/2,-.01,(mz(y1)+mz(y2))/2); f.castShadow=false; f.userData.floor=true;
   if (label) addFloorLabel(label,(mx(x1)+mx(x2))/2,(mz(y1)+mz(y2))/2, Math.min(w,d));
 }
-// バルコニー
-box(mx(517)-mx(272),.04,mz(594)-mz(527),M.conc,(mx(272)+mx(517))/2,-.12,(mz(527)+mz(594))/2).userData.floor=true;
+// バルコニー（グレーのタイル）
+{ const w=mx(517)-mx(272), d=mz(594)-mz(527);
+  box(w,.04,d,texMat(TEX_BALC,1.2,w,d),(mx(272)+mx(517))/2,-.12,(mz(527)+mz(594))/2).userData.floor=true; }
 addFloorLabel('バルコニー',(mx(272)+mx(517))/2,(mz(527)+mz(594))/2,.8,-.09);
 // 階段（下の玄関へ）
 {
-  const n=12, y1=150, y2=375, step=(y2-y1)/n;
+  const n=12, y1=150, y2=375, step=(y2-y1)/n, w=mx(190)-mx(125);
+  const sm=texMat(TEX_WOOD,1.2,w,step*S,{roughness:.55});
   for(let i=0;i<n;i++){
     const top=-(i+1)*0.2; const h=2.6+top;
-    box(mx(190)-mx(125),Math.max(h,.05),step*S,M.stair,(mx(125)+mx(190))/2,-2.6+h/2,mz(y1+step*(i+.5)));
+    box(w,Math.max(h,.05),step*S,sm,(mx(125)+mx(190))/2,-2.6+h/2,mz(y1+step*(i+.5)));
   }
   addFloorLabel('階段↓玄関',(mx(125)+mx(190))/2,mz(200),.6,.01);
 }
 
 function addFloorLabel(text,x,z,size,y=.005){
   const c=document.createElement('canvas'); c.width=512; c.height=128;
-  const g=c.getContext('2d'); g.fillStyle='rgba(60,55,48,.55)'; g.font='bold 56px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,256,64);
+  const g=c.getContext('2d'); g.font='bold 56px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.lineWidth=10; g.strokeStyle='rgba(255,255,255,.75)'; g.strokeText(text,256,64);
+  g.fillStyle='rgba(55,50,44,.8)'; g.fillText(text,256,64);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
   const w=Math.min(1.6,Math.max(.6,size*.6));
-  const p=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false}));
   p.rotation.x=-Math.PI/2; p.position.set(x,y+.01,z); p.userData.label=true; room.add(p);
 }
 
 // 壁：[x1,y1,x2,y2, 開口[{a,b,lo,hi,k}]]（a,bは図面px、lo/hiは床からm）
 const WALLS = [
   [125,16,517,16,[]],
-  [517,16,517,527,[{a:385,b:440,lo:.9,hi:2.0,k:'win'}]],
+  [517,16,517,527,[{a:430,b:490,lo:.9,hi:2.0,k:'win'}]],
   [272,527,517,527,[{a:335,b:470,lo:0,hi:2.0,k:'win'}]],
-  [125,594,272,594,[{a:150,b:245,lo:.8,hi:1.9,k:'win'}]],
-  [125,16,125,594,[{a:430,b:455,lo:1.0,hi:2.0,k:'win'},{a:485,b:510,lo:1.0,hi:2.0,k:'win'}]],
+  [125,594,272,594,[{a:158,b:183,lo:.95,hi:2.0,k:'win'},{a:203,b:228,lo:.95,hi:2.0,k:'win'}]],
+  [125,16,125,594,[]],
   [272,262,272,594,[{a:395,b:500,lo:0,hi:2.0,k:'door'}]],
   [190,350,272,350,[{a:205,b:255,lo:0,hi:2.0,k:'door'}]],
   [125,375,190,375,[]],
@@ -221,20 +258,27 @@ function buildWalls(H){
     const A = horiz ? mx(Math.min(x1,x2)) : mz(Math.min(y1,y2));
     const B = horiz ? mx(Math.max(x1,x2)) : mz(Math.max(y1,y2));
     const C = horiz ? mz(y1) : mx(x1);
-    const seg = (a,b,lo,hi,m=M.wall)=>{
+    const put=(a,b,lo,hi,th,m,grp=wallGroup)=>{ const len=b-a,cx=(a+b)/2,cy=(lo+hi)/2; return horiz? box(len,hi-lo,th,m,cx,cy,C,grp) : box(th,hi-lo,len,m,C,cy,cx,grp); };
+    const seg = (a,b,lo,hi)=>{
       hi=Math.min(hi,H); if (hi-lo<=.001 || b-a<=.001) return;
-      const len=b-a, cx=(a+b)/2, cy=(lo+hi)/2;
-      const mesh = horiz ? box(len,hi-lo,T,m,cx,cy,C,wallGroup) : box(T,hi-lo,len,m,C,cy,cx,wallGroup);
-      wallMeshes.push(mesh); return mesh;
+      const mesh=put(a,b,lo,hi,T,M.wall); wallMeshes.push(mesh);
+      if (lo===0){ const bb=put(a,b,0,.06,T+.02,M.base); bb.castShadow=false; }   // 幅木
+      return mesh;
     };
     const opens = ops.map(o=>({...o, a:(horiz?mx(o.a):mz(o.a)), b:(horiz?mx(o.b):mz(o.b))})).sort((p,q)=>p.a-q.a);
     let cur = A - T/2;
     for (const o of opens){
       seg(cur,o.a,0,CEIL); seg(o.a,o.b,o.hi,CEIL); if (o.lo>0) seg(o.a,o.b,0,o.lo);
+      const top=Math.min(o.hi,H), f=.035;
       if (o.k==='win' && o.lo < H){
-        const top=Math.min(o.hi,H), len=o.b-o.a, cx=(o.a+o.b)/2, cy=(o.lo+top)/2;
-        const g = horiz ? box(len,top-o.lo,.02,M.glass,cx,cy,C,wallGroup) : box(.02,top-o.lo,len,M.glass,C,cy,cx,wallGroup);
-        g.castShadow=false;
+        put(o.a,o.b,o.lo,top,.015,M.glass).castShadow=false;
+        put(o.a,o.a+f,o.lo,top,.07,M.frame); put(o.b-f,o.b,o.lo,top,.07,M.frame);
+        put(o.a,o.b,o.lo,o.lo+f,.07,M.frame); if (o.hi<=H) put(o.a,o.b,o.hi-f,o.hi,.07,M.frame);
+        if (o.b-o.a>.6) put((o.a+o.b)/2-.015,(o.a+o.b)/2+.015,o.lo,top,.08,M.frame);  // 引き違いの召し合わせ
+      }
+      if (o.k==='door'){
+        put(o.a,o.a+f,0,top,T+.03,M.doorFrame); put(o.b-f,o.b,0,top,T+.03,M.doorFrame);
+        if (o.hi<=H) put(o.a,o.b,o.hi-f,o.hi,T+.03,M.doorFrame);
       }
       cur = o.b;
     }
@@ -246,25 +290,44 @@ function buildWalls(H){
       const p=m.geometry.parameters; const cap=box(p.width,.01,p.depth,M.wallTop,m.position.x,m.position.y+p.height/2+.005,m.position.z,wallGroup); cap.castShadow=false;
     }
   }
-  // バルコニーの手すり
-  const rail=Math.min(1.1,H);
-  for(const r of [box(mx(517)-mx(272),rail,.03,M.glass,(mx(272)+mx(517))/2,-.1+rail/2,mz(594),wallGroup), box(.03,rail,mz(594)-mz(527),M.glass,mx(517),-.1+rail/2,(mz(527)+mz(594))/2,wallGroup)]) r.castShadow=false;
-  box(mx(517)-mx(272),.04,.05,M.dark,(mx(272)+mx(517))/2,-.1+rail,mz(594),wallGroup);
+  // バルコニーの手すり（木目調ルーバー＋横はメッシュ）
+  const rail=1.1, x0=mx(272), x1b=mx(517), z1=mz(594), z0=mz(527);
+  const lv=new THREE.MeshStandardMaterial({map:TEX_LOUVER,roughness:.6});
+  box(x1b-x0-.1,rail-.15,.03,lv,(x0+x1b)/2,-.1+.1+(rail-.15)/2,z1,wallGroup);
+  box(x1b-x0,.05,.08,M.frame,(x0+x1b)/2,-.1+rail,z1,wallGroup);
+  const mesh=new THREE.MeshStandardMaterial({map:TEX_MESH,transparent:true,alphaTest:.3,side:THREE.DoubleSide,roughness:.5});
+  const sm=box(.02,rail,z1-z0,mesh,x1b,-.1+rail/2,(z0+z1)/2,wallGroup); sm.castShadow=false;
+  for(const zz of [z0+.02,z1]) box(.05,rail,.05,M.frame,x1b,-.1+rail/2,zz,wallGroup);
+  // エアコン（LDKの南壁・東寄り）は壁が高いときだけ
+  if (H>=CEIL){ box(.78,.28,.24,M.ac,mx(478),2.12,mz(527)-T/2-.12,wallGroup); }
 }
 
-// 動かせない設備
+// 動かせない設備（写真に合わせた色・形）
 const fixtures = new THREE.Group(); room.add(fixtures);
-const fx=(x1,y1,x2,y2,h,m,y0=0)=>box(mx(x2)-mx(x1),h,mz(y2)-mz(y1),m,(mx(x1)+mx(x2))/2,y0+h/2,(mz(y1)+mz(y2))/2,fixtures);
-fx(135,28,175,72,.42,M.fix);                    // トイレ
-fx(262,20,322,62,.85,M.fix);                    // 洗面台
-fx(328,22,380,72,.08,M.tile);                   // 洗濯機パン
-fx(440,26,510,140,.55,M.fix);                   // 浴槽
-fx(383,213,507,258,.85,M.fix);                  // キッチン
-fx(392,222,440,250,.01,M.steel,.85);            // シンク
-fx(455,222,500,250,.01,M.dark,.85);             // コンロ
-fx(365,258,512,268,1.05,M.wall);                // カウンターの腰壁
-fx(455,150,507,175,.4,M.steel,1.75);            // レンジフード
-const kitchenLabelZ = mz(200);
+const fx=(x1,y1,x2,y2,h,m,y0=0,grp=fixtures)=>box(mx(x2)-mx(x1),h,mz(y2)-mz(y1),m,(mx(x1)+mx(x2))/2,y0+h/2,(mz(y1)+mz(y2))/2,grp);
+const upper = new THREE.Group(); room.add(upper);   // 壁を低くした時は隠す（鏡・レンジフードなど）
+const fxu=(x1,y1,x2,y2,h,m,y0=0)=>fx(x1,y1,x2,y2,h,m,y0,upper);
+// トイレ（白い便器＋タンク）
+fx(140,22,172,38,.78,M.fix); fx(142,38,170,70,.40,M.fix); fx(145,45,167,68,.02,mat(0xeeeeee),.40);
+// 洗面台（白のキャビネット＋ボウル＋鏡）
+fx(262,18,322,58,.80,M.cab); fx(266,22,318,54,.06,M.fix,.80); fx(282,28,302,46,.01,M.steel,.86);
+fxu(264,18,320,22,.75,M.mirror,1.05);
+// 洗濯機パン
+fx(328,22,380,72,.08,M.fix);
+// 浴室（グレーの浴槽＋大理石調の壁）
+fx(440,26,510,140,.55,M.tub); fx(446,32,504,134,.02,mat(0xbfc6cc,{roughness:.15}),.53);
+fxu(390,18,512,22,2.1,texMat(TEX_MARBLE,1.2,mx(512)-mx(390),2.1));
+// キッチン（白い扉・グレーの天板・ステンレスのシンク・黒いコンロ・レンジフード）
+fx(383,213,507,258,.82,M.cab);
+fx(381,211,509,262,.04,M.counter,.82);
+fx(392,222,440,250,.01,M.steel,.86);
+fx(455,222,500,250,.01,M.black,.86);
+for(const [a,b] of [[458,472],[480,496]]) fx(a,228,b,244,.012,mat(0x444444),.865);
+fx(365,258,512,268,1.05,M.wall);              // カウンターの腰壁
+fx(363,256,514,270,.03,M.counter,1.05);       // 腰壁の天板
+fxu(455,213,509,258,.45,M.steel,1.75);         // レンジフード
+fxu(509,213,514,262,.6,texMat(TEX_MARBLE,.6,.06,.6),.86);  // コンロ横の大理石調パネル
+const kitchenLabelZ = mz(195);
 addFloorLabel('キッチン',mx(440),kitchenLabelZ,.6);
 
 // ───────── 家具 ─────────
@@ -453,11 +516,11 @@ function setView(top){
 }
 $('bView').onclick=()=>setView(!topView);
 let low=true;
-$('bWall').onclick=()=>{ low=!low; buildWalls(low?LOW:CEIL); $('bWall').textContent= low?'壁：低':'壁：高'; updateGap(); };
+$('bWall').onclick=()=>{ low=!low; buildWalls(low?LOW:CEIL); upper.visible=!low; $('bWall').textContent= low?'壁：低':'壁：高'; updateGap(); };
 
 function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); }
 addEventListener('resize',()=>{resize();});
-resize(); buildWalls(LOW); setView(false);
+resize(); if(/high/.test(location.search)){low=false; $('bWall').textContent='壁：高';} buildWalls(low?LOW:CEIL); upper.visible=!low; setView(/top/.test(location.search));
 renderer.setAnimationLoop(()=>{controls.update(); renderer.render(scene,camera);});
 
 // ───────── 保存・共有・取り込み ─────────
