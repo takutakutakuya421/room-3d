@@ -393,6 +393,14 @@ function buildMesh(it){
   } else if (it.t==='tv'){
     add(W,H*.85,.05,0,H*.15+H*.425,0,mat(0x111111,{roughness:.3}));
     add(.3,H*.15,D,0,H*.075,0,mat(0x333333));
+  } else if (it.t==='tvstand'){
+    // 壁寄せテレビスタンド＋テレビ（w=テレビの幅、d=土台の奥行、h=テレビ上端の高さ）
+    const bw=Math.min(.70,W), zp=-D/2+.12, white=m;
+    add(bw,.05,D,0,.025,0,white);
+    add(.12,Math.max(.3,H-.08),.06,0,Math.max(.3,H-.08)/2,zp,white);
+    add(.45,.02,.25,0,.75,zp+.15,white);
+    add(W,.71,.05,0,H-.355,zp+.065,mat(0x111111,{roughness:.25}));
+    add(W*.96,.67,.002,0,H-.355,zp+.091,mat(0x050608,{roughness:.1,metalness:.3}));
   } else if (it.t==='rug'){
     add(W,Math.max(H,.01),D,0,Math.max(H,.01)/2,0).castShadow=false;
   } else if (it.t==='plant'){
