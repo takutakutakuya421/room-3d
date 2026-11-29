@@ -1,7 +1,45 @@
-{"v":1,"items":[
-{"id":"t1","del":true,"rev":2},
-{"id":"t2","del":true,"rev":2},
-{"id":"t3","del":true,"rev":2},
-{"id":"t4","del":true,"rev":2},
-{"id":"t5","del":true,"rev":2}
-]}
+{
+"v": 1,
+"items": [
+{
+"id": "t1",
+"del": true,
+"rev": 2
+},
+{
+"id": "t2",
+"del": true,
+"rev": 2
+},
+{
+"id": "t3",
+"del": true,
+"rev": 2
+},
+{
+"id": "t4",
+"del": true,
+"rev": 2
+},
+{
+"id": "t5",
+"del": true,
+"rev": 2
+},
+{
+"id": "rasik25",
+"t": "sofa",
+"n": "RASIK ソファ 2.5人掛け（グレー）",
+"w": 159,
+"d": 72,
+"h": 73.5,
+"c": "#9b9a96",
+"x": 2.44,
+"z": 4.25,
+"r": 270,
+"rev": 1,
+"url": "https://www.amazon.co.jp/dp/B0CH8MMBW2",
+"memo": "幅159×奥行72×高さ73.5cm・脚ナチュラル"
+}
+]
+}
