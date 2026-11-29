@@ -328,6 +328,44 @@ fx(363,256,514,270,.03,M.counter,1.05);       // 腰壁の天板
 fxu(455,213,509,258,.45,M.steel,1.75);         // レンジフード
 fxu(509,213,514,262,.6,texMat(TEX_MARBLE,.6,.06,.6),.86);  // コンロ横の大理石調パネル
 const kitchenLabelZ = mz(195);
+// ───────── 当たり判定（壁・設備・階段は通り抜けられない）─────────
+const OBST=[];   // [x1,z1,x2,z2]（m）
+const obRect=(x1,z1,x2,z2)=>OBST.push([Math.min(x1,x2),Math.min(z1,z2),Math.max(x1,x2),Math.max(z1,z2)]);
+for (const [x1,y1,x2,y2,ops] of WALLS){
+  const horiz=y1===y2, C=horiz?mz(y1):mx(x1);
+  const A=(horiz?mx(Math.min(x1,x2)):mz(Math.min(y1,y2)))-T/2, B=(horiz?mx(Math.max(x1,x2)):mz(Math.max(y1,y2)))+T/2;
+  let cur=A;
+  const doors=ops.filter(o=>o.lo===0).map(o=>[horiz?mx(o.a):mz(o.a), horiz?mx(o.b):mz(o.b)]).sort((a,b)=>a[0]-b[0]);
+  const put=(a,b)=>{ if(b-a<=.001) return; horiz? obRect(a,C-T/2,b,C+T/2) : obRect(C-T/2,a,C+T/2,b); };
+  for(const [a,b] of doors){ put(cur,a); cur=b; }
+  put(cur,B);
+}
+const obPx=(x1,y1,x2,y2)=>obRect(mx(x1),mz(y1),mx(x2),mz(y2));
+obPx(125,150,190,375);            // 階段
+obPx(140,22,172,70);              // トイレ
+obPx(262,18,322,58);              // 洗面台
+obPx(440,26,510,140);             // 浴槽
+obPx(381,211,509,262); obPx(363,256,514,270);   // キッチン・腰壁
+obRect(mx(272),mz(594)-.03,mx(517),mz(594)+.03); obRect(mx(517)-.03,mz(527),mx(517)+.03,mz(594));  // 手すり
+function footprint(it,x,z,r){
+  const th=-r*Math.PI/180, c=Math.cos(th), sn=Math.sin(th), hw=it.w/200-.005, hd=it.d/200-.005;
+  return [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(([lx,lz])=>[x+lx*c+lz*sn, z-lx*sn+lz*c]);
+}
+function satOverlap(P,Q){
+  for(const poly of [P,Q]) for(let i=0;i<poly.length;i++){
+    const a=poly[i], b=poly[(i+1)%poly.length], ax=-(b[1]-a[1]), az=b[0]-a[0];
+    let p1=Infinity,p2=-Infinity,q1=Infinity,q2=-Infinity;
+    for(const v of P){const d=v[0]*ax+v[1]*az; p1=Math.min(p1,d); p2=Math.max(p2,d);}
+    for(const v of Q){const d=v[0]*ax+v[1]*az; q1=Math.min(q1,d); q2=Math.max(q2,d);}
+    if(p2<=q1||q2<=p1) return false;
+  }
+  return true;
+}
+function collides(it,x,z,r){
+  const P=footprint(it,x,z,r);
+  return OBST.some(([x1,z1,x2,z2])=>satOverlap(P,[[x1,z1],[x2,z1],[x2,z2],[x1,z2]]));
+}
+
 addFloorLabel('キッチン',mx(440),kitchenLabelZ,.6);
 
 // ───────── 家具 ─────────
@@ -372,9 +410,9 @@ function buildMesh(it){
   const m = mat(col);
   const add=(w,h,d,x,y,z,mm=m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mm); b.position.set(x,y,z); b.castShadow=b.receiveShadow=true; g.add(b); return b;};
   if (it.t==='bed'){
-    add(W,H*.55,D,0,H*.275,0,mat(0x8b7158));
+    add(W,H*.55,D,0,H*.275,0,mat(new THREE.Color(it.fc||'#8b7158')));
     add(W*.97,H*.45,D*.96,0,H*.55+H*.225,.01,m);
-    add(W,.7,.06,0,.35,-D/2+.03,mat(0x8b7158));
+    { const hb=(it.hb||70)/100; add(W,hb,.09,0,hb/2,-D/2+.045,mat(new THREE.Color(it.fc||'#8b7158'))); }
     add(W*.8,.08,.35,0,H+.04,-D/2+.28,mat(0xffffff));
   } else if (it.t==='sofa'){
     const seat=.42;
@@ -425,6 +463,7 @@ function addItem(spec, opts={}){
   const it = {id:spec.id||uid(), t:spec.t||'box', n:spec.n||'家具', w:+spec.w, d:+spec.d, h:+spec.h, c:spec.c||'#bfb6a8', x:+spec.x||0, z:+spec.z||0, r:+spec.r||0, rev:spec.rev||0};
   if (spec.url) it.url=spec.url;
   if (spec.memo) it.memo=spec.memo;
+  if (spec.hb) it.hb=+spec.hb; if (spec.fc) it.fc=spec.fc;
   state.items.push(it); placeMesh(it); return it;
 }
 function placeMesh(it){
@@ -471,12 +510,17 @@ function updateGap(){
 function applyInputs(){
   if(!selected) return;
   const it=selected;
+  const was={w:it.w,d:it.d}, before=collides(it,it.x,it.z,it.r);
   it.n=$('sName').value||it.n; it.w=Math.max(1,+$('sW').value||it.w); it.d=Math.max(1,+$('sD').value||it.d); it.h=Math.max(1,+$('sH').value||it.h); it.c=$('sC').value;
+  if (!before && collides(it,it.x,it.z,it.r)) toast('このサイズだと壁や設備に当たっています（位置を調整してください）');
   placeMesh(it); highlight(it,true); updateGap(); saveLocal();
 }
 ['sName','sW','sD','sH','sC'].forEach(id=>$(id).addEventListener('change',applyInputs));
-$('sR90').onclick=()=>{selected.r=(selected.r+90)%360; placeMesh(selected); updateGap(); saveLocal();};
-$('sR15').onclick=()=>{selected.r=(selected.r+15)%360; placeMesh(selected); updateGap(); saveLocal();};
+function rotateBy(deg){ const it=selected, nr=(it.r+deg)%360;
+  if (!collides(it,it.x,it.z,it.r) && collides(it,it.x,it.z,nr)){ toast('壁に当たるので回せません。少し離してから回してください'); return; }
+  it.r=nr; placeMesh(it); updateGap(); saveLocal(); }
+$('sR90').onclick=()=>rotateBy(90);
+$('sR15').onclick=()=>rotateBy(15);
 $('sDup').onclick=()=>{const s=selected; const it=addItem({...s,id:null,x:s.x+.3,z:s.z+.3,rev:0}); select(it); saveLocal();};
 $('sDel').onclick=()=>{const s=selected; select(null); removeItem(s); saveLocal(); toast('削除しました');};
 $('sClose').onclick=()=>select(null);
@@ -500,9 +544,20 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 });
 renderer.domElement.addEventListener('pointermove',e=>{
   if(!drag) return; setPointer(e); const p=floorPoint(); if(!p) return;
-  const snap=v=>Math.round(v*100)/100;
-  drag.it.x=snap(Math.min(ROOM_W+1,Math.max(-1,p.x+drag.dx))); drag.it.z=snap(Math.min(ROOM_D+1,Math.max(-1,p.z+drag.dz)));
-  drag.it._g.position.set(drag.it.x,0,drag.it.z); updateGap();
+  const it=drag.it, snap=v=>Math.round(v*100)/100;
+  const tx=Math.min(ROOM_W+1,Math.max(-1,p.x+drag.dx)), tz=Math.min(ROOM_D+1,Math.max(-1,p.z+drag.dz));
+  if (collides(it,it.x,it.z,it.r)){ it.x=snap(tx); it.z=snap(tz); }   // もともと重なっている時は自由に出せる
+  else {
+    const n=Math.max(1,Math.ceil(Math.hypot(tx-it.x,tz-it.z)/.02));
+    const sx=(tx-it.x)/n, sz=(tz-it.z)/n; let hit=false;
+    for(let i=0;i<n;i++){
+      const okX=!collides(it,it.x+sx,it.z,it.r); if(okX) it.x+=sx; else hit=true;
+      const okZ=!collides(it,it.x,it.z+sz,it.r); if(okZ) it.z+=sz; else hit=true;
+    }
+    it.x=snap(it.x); it.z=snap(it.z);
+    if (hit && !drag.warned){ drag.warned=true; toast('壁・設備に当たっています'); }
+  }
+  it._g.position.set(it.x,0,it.z); updateGap();
 });
 const up=e=>{
   activePointers=Math.max(0,activePointers-1);
@@ -550,8 +605,8 @@ function loadState(s){
 }
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
-const shortItem=i=>[i.id,i.t,i.n,i.w,i.d,i.h,i.c,+i.x.toFixed(2),+i.z.toFixed(2),i.r,i.rev||0,i.url||''];
-const longItem=a=>({id:a[0],t:a[1],n:a[2],w:a[3],d:a[4],h:a[5],c:a[6],x:a[7],z:a[8],r:a[9],rev:a[10],url:a[11]||undefined});
+const shortItem=i=>[i.id,i.t,i.n,i.w,i.d,i.h,i.c,+i.x.toFixed(2),+i.z.toFixed(2),i.r,i.rev||0,i.url||'',i.hb||0,i.fc||''];
+const longItem=a=>({id:a[0],t:a[1],n:a[2],w:a[3],d:a[4],h:a[5],c:a[6],x:a[7],z:a[8],r:a[9],rev:a[10],url:a[11]||undefined,hb:a[12]||undefined,fc:a[13]||undefined});
 
 // 公開側の家具リスト（Claudeが更新する）と、自分の配置を合わせる
 async function syncRemote(manual){
