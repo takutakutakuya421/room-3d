@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>お部屋3D｜1LDK 家具配置</title>
+<style>
+  :root{--bg:#f6f4ef;--ink:#2b2a27;--sub:#77736b;--line:#ddd8cd;--acc:#2f6f5e;--acc2:#e8f1ee;--warn:#b4472f}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+  #view{position:fixed;inset:0}
+  canvas{display:block;touch-action:none}
+  .bar{position:fixed;left:8px;right:8px;top:8px;display:flex;gap:6px;align-items:center;z-index:5;flex-wrap:wrap}
+  .title{font-weight:700;font-size:15px;background:#fffc;padding:7px 10px;border-radius:10px;border:1px solid var(--line)}
+  .title small{font-weight:400;color:var(--sub);margin-left:4px}
+  .sp{flex:1}
+  button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 10px;border-radius:10px;cursor:pointer;white-space:nowrap}
+  button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  button.dang{color:var(--warn)}
+  .palette{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fffffff0;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  .palette .lab{font-size:11px;color:var(--sub);margin:0 2px 6px}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;font-size:13px;padding:8px 10px;border-radius:999px;border:1px solid var(--line);background:#fff}
+  .chip b{font-weight:600}
+  .chip span{color:var(--sub);font-size:11px;margin-left:4px}
+  .sel{position:fixed;left:8px;right:8px;bottom:92px;z-index:6;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 6px 24px #0001;display:none}
+  .sel.show{display:block}
+  .sel .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .sel .name{font-weight:700;font-size:15px;flex:1;min-width:120px}
+  .sel .dims{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .sel label{font-size:11px;color:var(--sub);display:flex;flex-direction:column;gap:2px}
+  .sel input{width:70px;font:inherit;font-size:14px;padding:6px;border:1px solid var(--line);border-radius:8px}
+  .sel input.nm{width:150px}
+  .gap{font-size:12px;color:var(--acc);margin-top:8px;line-height:1.5}
+  .src{font-size:11px;margin-top:4px;word-break:break-all}
+  .src a{color:var(--sub)}
+  .menu{position:fixed;right:8px;top:54px;z-index:7;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;display:none;flex-direction:column;gap:4px;box-shadow:0 6px 24px #0002;min-width:220px}
+  .menu.show{display:flex}
+  .menu button{text-align:left;border:none}
+  .menu hr{border:none;border-top:1px solid var(--line);margin:2px 0}
+  .toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:#2b2a27;color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;z-index:9;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+  .note{position:fixed;left:8px;top:52px;z-index:4;font-size:11px;color:var(--sub);background:#fffc;padding:4px 8px;border-radius:8px;max-width:70vw}
+  dialog{border:1px solid var(--line);border-radius:14px;max-width:92vw;width:420px}
+  dialog h3{margin:0 0 8px;font-size:16px}
+  dialog p{font-size:13px;line-height:1.6;margin:6px 0}
+  dialog input{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="view"></div>
+
+<div class="bar">
+  <div class="title">お部屋3D<small>1LDK・40.51㎡</small></div>
+  <div class="sp"></div>
+  <button id="bView">上から</button>
+  <button id="bWall">壁：低</button>
+  <button id="bMenu">≡</button>
+</div>
+<div class="note" id="note">指1本：家具を動かす／何もない所で回転　2本指：拡大・移動</div>
+
+<div class="menu" id="menu">
+  <button id="mShare">🔗 この配置の共有リンクを作る</button>
+  <button id="mPng">🖼 画像として保存</button>
+  <button id="mJson">💾 配置データを保存（JSON）</button>
+  <button id="mLoad">📂 配置データを読み込む</button>
+  <button id="mGlb">🧊 3Dデータを書き出す（GLB）</button>
+  <hr>
+  <button id="mSync">🔄 最新の家具リストを取り込む</button>
+  <button id="mAbout">ℹ️ 寸法について</button>
+  <button id="mReset" class="dang">🗑 自分の配置をリセット</button>
+</div>
+
+<div class="sel" id="sel">
+  <div class="row">
+    <input class="nm name" id="sName">
+    <button id="sR90">↻90°</button>
+    <button id="sR15">↻15°</button>
+    <button id="sDup">複製</button>
+    <button id="sDel" class="dang">削除</button>
+    <button id="sClose">✕</button>
+  </div>
+  <div class="dims">
+    <label>幅 cm<input id="sW" type="number" inputmode="numeric"></label>
+    <label>奥行 cm<input id="sD" type="number" inputmode="numeric"></label>
+    <label>高さ cm<input id="sH" type="number" inputmode="numeric"></label>
+    <label>色<input id="sC" type="color" style="width:50px;padding:2px"></label>
+  </div>
+  <div class="gap" id="sGap"></div>
+  <div class="src" id="sSrc"></div>
+</div>
+
+<div class="palette">
+  <div class="lab">家具を追加（タップで部屋の真ん中に置きます）</div>
+  <div class="chips" id="chips"></div>
+</div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<dialog id="dlgShare">
+  <h3>共有リンク</h3>
+  <p>このリンクを開くと、今の家具配置がそのまま見られます（相手のスマホでもOK）。</p>
+  <input id="shareUrl" readonly>
+  <p style="display:flex;gap:6px;justify-content:flex-end;margin-top:10px">
+    <button id="shCopy" class="on">コピー</button><button id="shSend">送る…</button><button id="shClose">閉じる</button>
+  </p>
+</dialog>
+<dialog id="dlgAbout">
+  <h3>寸法について</h3>
+  <p>図面（間取り図）と面積から割り出した<b>推定値</b>です。LDK 約3.3m×5.1m、洋室 約2.0m×3.0m、天井高2.4mで作っています。</p>
+  <p>間取り図は実際の比率どおりでないことが多いので、内見でメジャーで測った数字をもらえれば作り直します。家具は大きめに見積もって置くのがおすすめです。</p>
+  <p style="text-align:right"><button id="abClose">閉じる</button></p>
+</dialog>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+
+// ───────── 図面（640px画像の座標）→ メートル ─────────
+const S = 0.0135, OX = 125, OY = 15;
+const mx = x => (x - OX) * S, mz = y => (y - OY) * S;
+const ROOM_W = mx(517), ROOM_D = mz(594);
+const CEIL = 2.4, LOW = 1.0, T = 0.12;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf6f4ef);
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('view').appendChild(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d0c0, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(ROOM_W/2 + 3, 8, ROOM_D + 2);
+sun.target.position.set(ROOM_W/2, 0, ROOM_D/2);
+sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera, {left:-7,right:7,top:7,bottom:-7,near:1,far:25});
+scene.add(sun, sun.target);
+
+const room = new THREE.Group(); room.name = 'room'; scene.add(room);
+const mat = (c, o={}) => new THREE.MeshStandardMaterial({color:c, roughness:.85, ...o});
+const M = {
+  wood: mat(0xcbb59a), tile: mat(0xe9e7e2), wall: mat(0xfbfaf7), wallTop: mat(0x9b958a),
+  glass: mat(0x9ecbe0,{transparent:true,opacity:.35,roughness:.1}), fix: mat(0xffffff,{roughness:.4}),
+  steel: mat(0xb9bcbf,{metalness:.4,roughness:.4}), conc: mat(0xc9c6bf), stair: mat(0xbfa98d), dark: mat(0x6f6a62)
+};
+
+function box(w,h,d,material,x,y,z,parent=room){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+// 床（部屋ごと）
+const floors = [
+  ['LDK',     272,150,517,527, M.wood, 'LDK 10帖'],
+  ['hall',    190,150,272,262, M.wood, ''],
+  ['landing', 125, 82,252,150, M.wood, ''],
+  ['toilet',  125, 16,252, 82, M.tile, 'トイレ'],
+  ['wash',    252, 16,387,150, M.tile, '洗面所'],
+  ['bath',    387, 16,517,150, M.tile, '浴室'],
+  ['wic',     190,262,272,350, M.wood, 'WIC'],
+  ['bed',     125,375,272,594, M.wood, '洋室 5帖'],
+  ['bed2',    190,350,272,375, M.wood, ''],
+];
+for (const [n,x1,y1,x2,y2,m,label] of floors){
+  const w = mx(x2)-mx(x1), d = mz(y2)-mz(y1);
+  const f = box(w,.02,d,m,(mx(x1)+mx(x2))/2,-.01,(mz(y1)+mz(y2))/2); f.castShadow=false; f.userData.floor=true;
+  if (label) addFloorLabel(label,(mx(x1)+mx(x2))/2,(mz(y1)+mz(y2))/2, Math.min(w,d));
+}
+// バルコニー
+box(mx(517)-mx(272),.04,mz(594)-mz(527),M.conc,(mx(272)+mx(517))/2,-.12,(mz(527)+mz(594))/2).userData.floor=true;
+addFloorLabel('バルコニー',(mx(272)+mx(517))/2,(mz(527)+mz(594))/2,.8,-.09);
+// 階段（下の玄関へ）
+{
+  const n=12, y1=150, y2=375, step=(y2-y1)/n;
+  for(let i=0;i<n;i++){
+    const top=-(i+1)*0.2; const h=2.6+top;
+    box(mx(190)-mx(125),Math.max(h,.05),step*S,M.stair,(mx(125)+mx(190))/2,-2.6+h/2,mz(y1+step*(i+.5)));
+  }
+  addFloorLabel('階段↓玄関',(mx(125)+mx(190))/2,mz(200),.6,.01);
+}
+
+function addFloorLabel(text,x,z,size,y=.005){
+  const c=document.createElement('canvas'); c.width=512; c.height=128;
+  const g=c.getContext('2d'); g.fillStyle='rgba(60,55,48,.55)'; g.font='bold 56px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,256,64);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  const w=Math.min(1.6,Math.max(.6,size*.6));
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
+  p.rotation.x=-Math.PI/2; p.position.set(x,y+.01,z); p.userData.label=true; room.add(p);
+}
+
+// 壁：[x1,y1,x2,y2, 開口[{a,b,lo,hi,k}]]（a,bは図面px、lo/hiは床からm）
+const WALLS = [
+  [125,16,517,16,[]],
+  [517,16,517,527,[{a:385,b:440,lo:.9,hi:2.0,k:'win'}]],
+  [272,527,517,527,[{a:335,b:470,lo:0,hi:2.0,k:'win'}]],
+  [125,594,272,594,[{a:150,b:245,lo:.8,hi:1.9,k:'win'}]],
+  [125,16,125,594,[{a:430,b:455,lo:1.0,hi:2.0,k:'win'},{a:485,b:510,lo:1.0,hi:2.0,k:'win'}]],
+  [272,262,272,594,[{a:395,b:500,lo:0,hi:2.0,k:'door'}]],
+  [190,350,272,350,[{a:205,b:255,lo:0,hi:2.0,k:'door'}]],
+  [125,375,190,375,[]],
+  [190,150,190,375,[]],
+  [190,262,272,262,[]],
+  [190,150,517,150,[{a:195,b:248,lo:0,hi:2.0,k:'door'}]],
+  [125,82,252,82,[{a:140,b:190,lo:0,hi:2.0,k:'door'}]],
+  [252,16,252,150,[{a:92,b:145,lo:0,hi:2.0,k:'door'}]],
+  [387,16,387,150,[{a:40,b:120,lo:0,hi:2.0,k:'door'}]],
+];
+const wallGroup = new THREE.Group(); room.add(wallGroup);
+const wallMeshes = [];
+function buildWalls(H){
+  wallGroup.clear(); wallMeshes.length=0;
+  for (const [x1,y1,x2,y2,ops] of WALLS){
+    const horiz = y1===y2;
+    const A = horiz ? mx(Math.min(x1,x2)) : mz(Math.min(y1,y2));
+    const B = horiz ? mx(Math.max(x1,x2)) : mz(Math.max(y1,y2));
+    const C = horiz ? mz(y1) : mx(x1);
+    const seg = (a,b,lo,hi,m=M.wall)=>{
+      hi=Math.min(hi,H); if (hi-lo<=.001 || b-a<=.001) return;
+      const len=b-a, cx=(a+b)/2, cy=(lo+hi)/2;
+      const mesh = horiz ? box(len,hi-lo,T,m,cx,cy,C,wallGroup) : box(T,hi-lo,len,m,C,cy,cx,wallGroup);
+      wallMeshes.push(mesh); return mesh;
+    };
+    const opens = ops.map(o=>({...o, a:(horiz?mx(o.a):mz(o.a)), b:(horiz?mx(o.b):mz(o.b))})).sort((p,q)=>p.a-q.a);
+    let cur = A - T/2;
+    for (const o of opens){
+      seg(cur,o.a,0,CEIL); seg(o.a,o.b,o.hi,CEIL); if (o.lo>0) seg(o.a,o.b,0,o.lo);
+      if (o.k==='win' && o.lo < H){
+        const top=Math.min(o.hi,H), len=o.b-o.a, cx=(o.a+o.b)/2, cy=(o.lo+top)/2;
+        const g = horiz ? box(len,top-o.lo,.02,M.glass,cx,cy,C,wallGroup) : box(.02,top-o.lo,len,M.glass,C,cy,cx,wallGroup);
+        g.castShadow=false;
+      }
+      cur = o.b;
+    }
+    seg(cur,B+T/2,0,CEIL);
+  }
+  // 壁の天端を濃くして断面を見やすく
+  for (const m of [...wallMeshes]){
+    if (m.position.y + m.geometry.parameters.height/2 >= H-.001){
+      const p=m.geometry.parameters; const cap=box(p.width,.01,p.depth,M.wallTop,m.position.x,m.position.y+p.height/2+.005,m.position.z,wallGroup); cap.castShadow=false;
+    }
+  }
+  // バルコニーの手すり
+  const rail=Math.min(1.1,H);
+  for(const r of [box(mx(517)-mx(272),rail,.03,M.glass,(mx(272)+mx(517))/2,-.1+rail/2,mz(594),wallGroup), box(.03,rail,mz(594)-mz(527),M.glass,mx(517),-.1+rail/2,(mz(527)+mz(594))/2,wallGroup)]) r.castShadow=false;
+  box(mx(517)-mx(272),.04,.05,M.dark,(mx(272)+mx(517))/2,-.1+rail,mz(594),wallGroup);
+}
+
+// 動かせない設備
+const fixtures = new THREE.Group(); room.add(fixtures);
+const fx=(x1,y1,x2,y2,h,m,y0=0)=>box(mx(x2)-mx(x1),h,mz(y2)-mz(y1),m,(mx(x1)+mx(x2))/2,y0+h/2,(mz(y1)+mz(y2))/2,fixtures);
+fx(135,28,175,72,.42,M.fix);                    // トイレ
+fx(262,20,322,62,.85,M.fix);                    // 洗面台
+fx(328,22,380,72,.08,M.tile);                   // 洗濯機パン
+fx(440,26,510,140,.55,M.fix);                   // 浴槽
+fx(383,213,507,258,.85,M.fix);                  // キッチン
+fx(392,222,440,250,.01,M.steel,.85);            // シンク
+fx(455,222,500,250,.01,M.dark,.85);             // コンロ
+fx(365,258,512,268,1.05,M.wall);                // カウンターの腰壁
+fx(455,150,507,175,.4,M.steel,1.75);            // レンジフード
+const kitchenLabelZ = mz(200);
+addFloorLabel('キッチン',mx(440),kitchenLabelZ,.6);
+
+// ───────── 家具 ─────────
+const CATALOG = [
+  {t:'bed',  n:'シングルベッド', w:97, d:195,h:45, c:'#e9e4da'},
+  {t:'bed',  n:'セミダブルベッド',w:120,d:195,h:45, c:'#e9e4da'},
+  {t:'bed',  n:'ダブルベッド',  w:140,d:195,h:45, c:'#e9e4da'},
+  {t:'sofa', n:'2人掛けソファ', w:150,d:85, h:80, c:'#8a9a8f'},
+  {t:'sofa', n:'3人掛けソファ', w:190,d:90, h:80, c:'#8a9a8f'},
+  {t:'table',n:'ダイニングテーブル(2人)',w:80,d:75,h:72,c:'#a07c58'},
+  {t:'table',n:'ダイニングテーブル(4人)',w:135,d:80,h:72,c:'#a07c58'},
+  {t:'chair',n:'椅子',w:45,d:50,h:85,c:'#6b5b4b'},
+  {t:'table',n:'ローテーブル',w:100,d:50,h:40,c:'#a07c58'},
+  {t:'box',  n:'テレビ台',w:150,d:40,h:45,c:'#5d554c'},
+  {t:'tv',   n:'テレビ 55型',w:123,d:25,h:77,c:'#1e1e1e'},
+  {t:'table',n:'デスク',w:100,d:60,h:72,c:'#c9b08e'},
+  {t:'box',  n:'本棚',w:80,d:30,h:180,c:'#c9b08e'},
+  {t:'box',  n:'チェスト',w:80,d:45,h:100,c:'#c9b08e'},
+  {t:'box',  n:'冷蔵庫',w:60,d:66,h:170,c:'#dcdcdc'},
+  {t:'box',  n:'レンジ台',w:60,d:45,h:120,c:'#efefef'},
+  {t:'box',  n:'洗濯機',w:60,d:60,h:100,c:'#f2f2f2'},
+  {t:'rug',  n:'ラグ',w:140,d:200,h:1,c:'#d9cbb5'},
+  {t:'box',  n:'ドレッサー',w:80,d:40,h:75,c:'#e2d3bf'},
+  {t:'plant',n:'観葉植物',w:40,d:40,h:120,c:'#4f7a4a'},
+  {t:'box',  n:'自由な箱',w:50,d:50,h:50,c:'#bfb6a8'},
+];
+const chips = document.getElementById('chips');
+CATALOG.forEach(c=>{
+  const b=document.createElement('button'); b.className='chip';
+  b.innerHTML=`<b>${c.n}</b><span>${c.w}×${c.d}</span>`;
+  b.onclick=()=>{ const it=addItem({...c, x:+(ROOM_W*0.62).toFixed(2), z:+(ROOM_D*0.45).toFixed(2), r:0}); select(it); saveLocal(); toast(`${c.n}を置きました。ドラッグで動かせます`); };
+  chips.appendChild(b);
+});
+
+const itemsGroup = new THREE.Group(); itemsGroup.name='furniture'; scene.add(itemsGroup);
+let state = {items:[], deleted:[], seen:{}};
+const uid = ()=> 'u'+Math.random().toString(36).slice(2,8);
+
+function buildMesh(it){
+  const g = new THREE.Group();
+  const W=it.w/100, D=it.d/100, H=it.h/100, col=new THREE.Color(it.c);
+  const m = mat(col);
+  const add=(w,h,d,x,y,z,mm=m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mm); b.position.set(x,y,z); b.castShadow=b.receiveShadow=true; g.add(b); return b;};
+  if (it.t==='bed'){
+    add(W,H*.55,D,0,H*.275,0,mat(0x8b7158));
+    add(W*.97,H*.45,D*.96,0,H*.55+H*.225,.01,m);
+    add(W,.7,.06,0,.35,-D/2+.03,mat(0x8b7158));
+    add(W*.8,.08,.35,0,H+.04,-D/2+.28,mat(0xffffff));
+  } else if (it.t==='sofa'){
+    const seat=.42;
+    add(W,seat,D,0,seat/2,0);
+    add(W,H-seat,.2,0,seat+(H-seat)/2,-D/2+.1);
+    add(.15,.2,D,-W/2+.075,seat+.1,0); add(.15,.2,D,W/2-.075,seat+.1,0);
+  } else if (it.t==='table'){
+    add(W,.03,D,0,H-.015,0);
+    const lx=W/2-.04, lz=D/2-.04;
+    for(const [a,b] of [[lx,lz],[-lx,lz],[lx,-lz],[-lx,-lz]]) add(.04,H-.03,.04,a,(H-.03)/2,b);
+  } else if (it.t==='chair'){
+    add(W,.04,D,0,.44,0);
+    add(W,H-.46,.04,0,.46+(H-.46)/2,-D/2+.02);
+    const lx=W/2-.03, lz=D/2-.03;
+    for(const [a,b] of [[lx,lz],[-lx,lz],[lx,-lz],[-lx,-lz]]) add(.03,.42,.03,a,.21,b);
+  } else if (it.t==='tv'){
+    add(W,H*.85,.05,0,H*.15+H*.425,0,mat(0x111111,{roughness:.3}));
+    add(.3,H*.15,D,0,H*.075,0,mat(0x333333));
+  } else if (it.t==='rug'){
+    add(W,Math.max(H,.01),D,0,Math.max(H,.01)/2,0).castShadow=false;
+  } else if (it.t==='plant'){
+    add(W*.6,.3,D*.6,0,.15,0,mat(0xd8d2c6));
+    const s=new THREE.Mesh(new THREE.SphereGeometry(Math.max(W,D)/2,16,12),m); s.scale.y=(H-.3)/Math.max(W,D); s.position.y=.3+(H-.3)/2; s.castShadow=true; g.add(s);
+  } else {
+    add(W,H,D,0,H/2,0);
+  }
+  g.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); } });
+  g.userData.item = it;
+  return g;
+}
+function addItem(spec, opts={}){
+  const it = {id:spec.id||uid(), t:spec.t||'box', n:spec.n||'家具', w:+spec.w, d:+spec.d, h:+spec.h, c:spec.c||'#bfb6a8', x:+spec.x||0, z:+spec.z||0, r:+spec.r||0, rev:spec.rev||0};
+  if (spec.url) it.url=spec.url;
+  if (spec.memo) it.memo=spec.memo;
+  state.items.push(it); placeMesh(it); return it;
+}
+function placeMesh(it){
+  if (it._g) itemsGroup.remove(it._g);
+  const g=buildMesh(it); g.position.set(it.x,0,it.z); g.rotation.y=-it.r*Math.PI/180;
+  Object.defineProperty(it,'_g',{value:g,writable:true,enumerable:false,configurable:true});
+  itemsGroup.add(g); if (selected===it) highlight(it,true);
+}
+function removeItem(it){
+  itemsGroup.remove(it._g); state.items=state.items.filter(i=>i!==it);
+  if (!state.deleted.includes(it.id)) state.deleted.push(it.id);
+}
+
+// ───────── 選択・ドラッグ ─────────
+let selected=null;
+const selEl=document.getElementById('sel');
+const $=id=>document.getElementById(id);
+function highlight(it,on){ it._g?.traverse(o=>{ if(o.isMesh){ o.material.emissive=new THREE.Color(on?0x2f6f5e:0x000000); o.material.emissiveIntensity=on?.35:0; }}); }
+function select(it){
+  if (selected) highlight(selected,false);
+  selected=it;
+  if (!it){ selEl.classList.remove('show'); return; }
+  highlight(it,true); selEl.classList.add('show');
+  $('sName').value=it.n; $('sW').value=it.w; $('sD').value=it.d; $('sH').value=it.h; $('sC').value=it.c;
+  $('sSrc').innerHTML = it.url ? `<a href="${encodeURI(it.url)}" target="_blank" rel="noopener">商品ページ</a>${it.memo?'　'+escapeHtml(it.memo):''}` : (it.memo?escapeHtml(it.memo):'');
+  updateGap();
+}
+const escapeHtml=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ray=new THREE.Raycaster();
+function updateGap(){
+  if(!selected) return;
+  const b=new THREE.Box3().setFromObject(selected._g);
+  const c=b.getCenter(new THREE.Vector3()); c.y=Math.min(.5,(b.max.y)/2+.05);
+  const dirs=[['←',-1,0,b.min.x],['→',1,0,b.max.x],['↑',0,-1,b.min.z],['↓',0,1,b.max.z]];
+  const targets=[...wallMeshes,...fixtures.children];
+  const out=dirs.map(([s,dx,dz,edge])=>{
+    ray.set(c,new THREE.Vector3(dx,0,dz)); ray.far=12;
+    const h=ray.intersectObjects(targets,false)[0]; if(!h) return `${s} —`;
+    const d = dx? Math.abs(h.point.x-edge) : Math.abs(h.point.z-edge);
+    return `${s} ${Math.round(d*100)}cm`;
+  });
+  $('sGap').textContent='壁や設備までのすき間：'+out.join('　');
+}
+function applyInputs(){
+  if(!selected) return;
+  const it=selected;
+  it.n=$('sName').value||it.n; it.w=Math.max(1,+$('sW').value||it.w); it.d=Math.max(1,+$('sD').value||it.d); it.h=Math.max(1,+$('sH').value||it.h); it.c=$('sC').value;
+  placeMesh(it); highlight(it,true); updateGap(); saveLocal();
+}
+['sName','sW','sD','sH','sC'].forEach(id=>$(id).addEventListener('change',applyInputs));
+$('sR90').onclick=()=>{selected.r=(selected.r+90)%360; placeMesh(selected); updateGap(); saveLocal();};
+$('sR15').onclick=()=>{selected.r=(selected.r+15)%360; placeMesh(selected); updateGap(); saveLocal();};
+$('sDup').onclick=()=>{const s=selected; const it=addItem({...s,id:null,x:s.x+.3,z:s.z+.3,rev:0}); select(it); saveLocal();};
+$('sDel').onclick=()=>{const s=selected; select(null); removeItem(s); saveLocal(); toast('削除しました');};
+$('sClose').onclick=()=>select(null);
+
+const pointer=new THREE.Vector2(), plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+let drag=null, downAt=null;
+function setPointer(e){ const r=renderer.domElement.getBoundingClientRect(); pointer.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1); }
+function floorPoint(){ ray.setFromCamera(pointer,camera); const p=new THREE.Vector3(); return ray.ray.intersectPlane(plane,p)?p:null; }
+let activePointers=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  activePointers++;
+  if (activePointers>1){ if(drag){drag=null;} controls.enabled=true; return; }
+  setPointer(e); downAt={x:e.clientX,y:e.clientY};
+  ray.setFromCamera(pointer,camera);
+  const hit=ray.intersectObjects(itemsGroup.children,true)[0];
+  if (hit){
+    let o=hit.object; while(o && !o.userData.item) o=o.parent;
+    const it=o.userData.item; select(it);
+    const p=floorPoint(); if(p){ drag={it,dx:it.x-p.x,dz:it.z-p.z}; controls.enabled=false; renderer.domElement.setPointerCapture(e.pointerId); }
+  }
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!drag) return; setPointer(e); const p=floorPoint(); if(!p) return;
+  const snap=v=>Math.round(v*100)/100;
+  drag.it.x=snap(Math.min(ROOM_W+1,Math.max(-1,p.x+drag.dx))); drag.it.z=snap(Math.min(ROOM_D+1,Math.max(-1,p.z+drag.dz)));
+  drag.it._g.position.set(drag.it.x,0,drag.it.z); updateGap();
+});
+const up=e=>{
+  activePointers=Math.max(0,activePointers-1);
+  if (drag){ drag=null; controls.enabled=true; saveLocal(); return; }
+  if (downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<6){
+    setPointer(e); ray.setFromCamera(pointer,camera);
+    if(!ray.intersectObjects(itemsGroup.children,true).length) select(null);
+  }
+  downAt=null;
+};
+renderer.domElement.addEventListener('pointerup',up);
+renderer.domElement.addEventListener('pointercancel',up);
+
+// ───────── カメラ ─────────
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(ROOM_W/2,0,ROOM_D/2); controls.enableDamping=true; controls.maxPolarAngle=Math.PI/2.05; controls.minDistance=1.5; controls.maxDistance=20;
+controls.touches={ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_PAN};
+let topView=false;
+function setView(top){
+  topView=top; $('bView').textContent= top?'3D':'上から';
+  const c=new THREE.Vector3(ROOM_W/2,0,ROOM_D/2); controls.target.copy(c);
+  const vf=camera.fov*Math.PI/180, hf=2*Math.atan(Math.tan(vf/2)*camera.aspect);
+  const need=Math.max((ROOM_D/2+.6)/Math.tan(vf/2),(ROOM_W/2+.6)/Math.tan(hf/2));
+  if(top){ camera.position.set(c.x, need*1.08+.5, c.z+.001); }
+  else { const d=need*1.15+1; camera.position.set(c.x+d*.35, d*.78, c.z+d*.62); }
+  controls.update();
+}
+$('bView').onclick=()=>setView(!topView);
+let low=true;
+$('bWall').onclick=()=>{ low=!low; buildWalls(low?LOW:CEIL); $('bWall').textContent= low?'壁：低':'壁：高'; updateGap(); };
+
+function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+addEventListener('resize',()=>{resize();});
+resize(); buildWalls(LOW); setView(false);
+renderer.setAnimationLoop(()=>{controls.update(); renderer.render(scene,camera);});
+
+// ───────── 保存・共有・取り込み ─────────
+const LS='room3d-202-v1';
+const pack=()=>({v:1,items:state.items.map(i=>({...i})),deleted:state.deleted,seen:state.seen});
+function saveLocal(){ try{ localStorage.setItem(LS,JSON.stringify(pack())); }catch(e){} }
+function loadState(s){
+  for(const it of [...state.items]) itemsGroup.remove(it._g);
+  state={items:[],deleted:s.deleted||[],seen:s.seen||{}};
+  (s.items||[]).forEach(i=>addItem(i)); select(null);
+}
+const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
+const shortItem=i=>[i.id,i.t,i.n,i.w,i.d,i.h,i.c,+i.x.toFixed(2),+i.z.toFixed(2),i.r,i.rev||0,i.url||''];
+const longItem=a=>({id:a[0],t:a[1],n:a[2],w:a[3],d:a[4],h:a[5],c:a[6],x:a[7],z:a[8],r:a[9],rev:a[10],url:a[11]||undefined});
+
+// 公開側の家具リスト（Claudeが更新する）と、自分の配置を合わせる
+async function syncRemote(manual){
+  try{
+    const res=await fetch('layout.json?'+Date.now(),{cache:'no-store'}); if(!res.ok) throw 0;
+    const remote=await res.json(); let added=0, moved=0, removed=0;
+    for(const r of remote.items||[]){
+      const local=state.items.find(i=>i.id===r.id);
+      if (r.del){ if(local && (r.rev||0)>(local.rev||0)){ removeItem(local); removed++; } continue; }
+      if (!local){ if(!state.deleted.includes(r.id) || (r.rev||0)>(state.seen[r.id]||0)){ state.deleted=state.deleted.filter(x=>x!==r.id); addItem(r); added++; } }
+      else if ((r.rev||0)>(local.rev||0)){ Object.assign(local,r); placeMesh(local); moved++; }
+      state.seen[r.id]=r.rev||0;
+    }
+    saveLocal();
+    if (added||moved||removed) toast(`家具リストを更新：追加${added}・移動${moved}・削除${removed}`);
+    else if (manual) toast('新しい家具はありません');
+  }catch(e){ if(manual) toast('家具リストを読み込めませんでした'); }
+}
+
+$('bMenu').onclick=()=>$('menu').classList.toggle('show');
+document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#menu,#bMenu')) $('menu').classList.remove('show'); });
+$('mShare').onclick=()=>{
+  const url=location.origin+location.pathname+'#L='+b64e(JSON.stringify(state.items.map(shortItem)));
+  $('shareUrl').value=url; $('dlgShare').showModal();
+};
+$('shCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('shareUrl').value); toast('コピーしました'); }catch(e){ $('shareUrl').select(); document.execCommand('copy'); toast('コピーしました'); } };
+$('shSend').onclick=()=>{ if(navigator.share) navigator.share({title:'お部屋の家具配置',url:$('shareUrl').value}).catch(()=>{}); else $('shCopy').onclick(); };
+$('shClose').onclick=()=>$('dlgShare').close();
+$('mAbout').onclick=()=>$('dlgAbout').showModal(); $('abClose').onclick=()=>$('dlgAbout').close();
+$('mPng').onclick=()=>{ select(null); requestAnimationFrame(()=>{ renderer.render(scene,camera); dl(renderer.domElement.toDataURL('image/png'),'room-layout.png'); }); };
+$('mJson').onclick=()=>dl(URL.createObjectURL(new Blob([JSON.stringify(pack(),null,1)],{type:'application/json'})),'room-layout.json');
+$('mLoad').onclick=()=>$('fileIn').click();
+$('fileIn').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ loadState(JSON.parse(await f.text())); saveLocal(); toast('読み込みました'); }catch(err){ toast('読み込めませんでした'); } e.target.value=''; };
+$('mGlb').onclick=()=>{
+  select(null);
+  new GLTFExporter().parse(scene,g=>dl(URL.createObjectURL(new Blob([g],{type:'model/gltf-binary'})),'room.glb'),err=>toast('書き出しに失敗しました'),{binary:true});
+};
+$('mSync').onclick=()=>syncRemote(true);
+$('mReset').onclick=()=>{ if(!confirmInline()) return; localStorage.removeItem(LS); loadState({items:[]}); state.seen={}; syncRemote(true); };
+let resetArm=0; function confirmInline(){ if(Date.now()-resetArm<4000) return true; resetArm=Date.now(); toast('もう一度押すとリセットします'); return false; }
+function dl(href,name){ const a=document.createElement('a'); a.href=href; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+let tt; function toast(s){ const t=$('toast'); t.textContent=s; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2600); }
+setTimeout(()=>$('note').style.display='none',9000);
+
+// 起動：共有リンク → それ以外は自分の保存＋家具リスト
+(async()=>{
+  const m=location.hash.match(/#L=([\w-]+)/);
+  if (m){
+    try{ const arr=JSON.parse(b64d(m[1])); loadState({items:arr.map(longItem)}); toast('共有された配置を開きました'); history.replaceState(null,'',location.pathname); saveLocal(); return; }catch(e){ toast('共有リンクを読めませんでした'); }
+  }
+  try{ const s=JSON.parse(localStorage.getItem(LS)||'null'); if(s) loadState(s); }catch(e){}
+  await syncRemote(false);
+})();
+window.__room={state,addItem,select,syncRemote};
+</script>
+</body>
+</html>
