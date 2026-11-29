@@ -172,6 +172,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 // ───────── 物件データを読む（properties/*.json）─────────
 const nocache={cache:'no-store'};
@@ -434,6 +435,23 @@ const itemsGroup = new THREE.Group(); itemsGroup.name='furniture'; scene.add(ite
 let state = {items:[], deleted:[], seen:{}};
 const uid = ()=> 'u'+Math.random().toString(36).slice(2,8);
 
+// 写真から作った3D（it.model）を読み込んで、サイズに合わせて伸縮・脚の部分は木の色に
+const gltfCache={}; const gltfLoader=new GLTFLoader();
+function loadModelGeo(url){ return gltfCache[url] ||= new Promise((ok,ng)=>gltfLoader.load(url,g=>{ let geo=null; g.scene.updateMatrixWorld(true); g.scene.traverse(o=>{ if(o.isMesh && !geo){ geo=o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); } }); ok(geo); },undefined,ng)); }
+function attachModel(g,it){
+  loadModelGeo(it.model).then(src=>{
+    if(!src || g.userData.item!==it) return;
+    const geo=src.clone(); geo.computeBoundingBox(); const b=geo.boundingBox, sz=b.getSize(new THREE.Vector3()), c=b.getCenter(new THREE.Vector3());
+    geo.translate(-c.x,-b.min.y,-c.z); geo.scale(it.w/100/sz.x, it.h/100/sz.y, it.d/100/sz.z); geo.computeVertexNormals();
+    const pos=geo.attributes.position, cols=new Float32Array(pos.count*3), fab=new THREE.Color(it.c), leg=new THREE.Color(it.lc||'#c9a77c'), legH=(it.legh||0)/100;
+    for(let i=0;i<pos.count;i++){ const cc = pos.getY(i)<legH ? leg : fab; cols.set([cc.r,cc.g,cc.b],i*3); }
+    geo.setAttribute('color',new THREE.BufferAttribute(cols,3));
+    const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}));
+    mesh.castShadow=mesh.receiveShadow=true;
+    for(const ch of [...g.children]) g.remove(ch);
+    g.add(mesh); if(selected===it) highlight(it,true);
+  }).catch(()=>{});
+}
 function buildMesh(it){
   const g = new THREE.Group();
   const W=it.w/100, D=it.d/100, H=it.h/100, col=new THREE.Color(it.c);
@@ -499,6 +517,7 @@ function buildMesh(it){
   }
   g.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); } });
   g.userData.item = it;
+  if (it.model) attachModel(g,it);
   return g;
 }
 function addItem(spec, opts={}){
@@ -506,6 +525,7 @@ function addItem(spec, opts={}){
   if (spec.url) it.url=spec.url;
   if (spec.memo) it.memo=spec.memo;
   if (spec.hb) it.hb=+spec.hb; if (spec.fc) it.fc=spec.fc;
+  if (spec.model) it.model=spec.model; if (spec.lc) it.lc=spec.lc; if (spec.legh) it.legh=+spec.legh;
   state.items.push(it); placeMesh(it); return it;
 }
 function placeMesh(it){
@@ -654,6 +674,7 @@ let walk=false, yaw=0, pitch=0, lowBeforeWalk=true;
 function setWalk(on){
   walk=on; $('bWalk').textContent=on?'外から':'中から'; $('walkNote').style.display=on?'block':'none';
   ceiling.visible=on; controls.enabled=!on;
+  room.traverse(o=>{ if(o.userData.label) o.visible=!on; });
   if(on){ lowBeforeWalk=low; low=false; buildWalls(CEIL); upper.visible=true; select(null);
     camera.fov=70; camera.clearViewOffset();
     // いちばん広い部屋の真ん中に立つ
@@ -691,8 +712,8 @@ function loadState(s){
 }
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
-const shortItem=i=>[i.id,i.t,i.n,i.w,i.d,i.h,i.c,+i.x.toFixed(2),+i.z.toFixed(2),i.r,i.rev||0,i.url||'',i.hb||0,i.fc||''];
-const longItem=a=>({id:a[0],t:a[1],n:a[2],w:a[3],d:a[4],h:a[5],c:a[6],x:a[7],z:a[8],r:a[9],rev:a[10],url:a[11]||undefined,hb:a[12]||undefined,fc:a[13]||undefined});
+const shortItem=i=>[i.id,i.t,i.n,i.w,i.d,i.h,i.c,+i.x.toFixed(2),+i.z.toFixed(2),i.r,i.rev||0,i.url||'',i.hb||0,i.fc||'',i.model||'',i.lc||'',i.legh||0];
+const longItem=a=>({id:a[0],t:a[1],n:a[2],w:a[3],d:a[4],h:a[5],c:a[6],x:a[7],z:a[8],r:a[9],rev:a[10],url:a[11]||undefined,hb:a[12]||undefined,fc:a[13]||undefined,model:a[14]||undefined,lc:a[15]||undefined,legh:a[16]||undefined});
 
 // 公開側の家具リスト（Claudeが更新する）と、自分の配置を合わせる
 async function syncRemote(manual){

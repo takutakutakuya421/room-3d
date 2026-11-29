@@ -34,16 +34,19 @@
 "d": 72,
 "h": 73.5,
 "c": "#9b9a96",
-"rev": 1,
+"rev": 2,
 "url": "https://www.amazon.co.jp/dp/B0CH8MMBW2",
-"memo": "幅159×奥行72×高さ73.5cm・脚ナチュラル",
+"memo": "幅159×奥行72×高さ73.5cm・脚ナチュラル。3Dは商品写真からAIで作成（個人利用）",
 "pos": {
 "p1": {
 "x": 2.44,
 "z": 4.25,
 "r": 270
 }
-}
+},
+"model": "models/rasik25.glb",
+"lc": "#c9a77c",
+"legh": 12
 },
 {
 "id": "lgoled55",
