@@ -401,6 +401,14 @@ function buildMesh(it){
     add(.45,.02,.25,0,.75,zp+.15,white);
     add(W,.71,.05,0,H-.355,zp+.065,mat(0x111111,{roughness:.25}));
     add(W*.96,.67,.002,0,H-.355,zp+.091,mat(0x050608,{roughness:.1,metalness:.3}));
+  } else if (it.t==='drum'){
+    // ドラム式洗濯機（前面に丸い扉）
+    add(W,H,D,0,H/2,0);
+    const ring=new THREE.Mesh(new THREE.CylinderGeometry(Math.min(W,H)*.3,Math.min(W,H)*.3,.03,40),mat(0x9aa3a8,{metalness:.5,roughness:.3}));
+    ring.rotation.x=Math.PI/2; ring.rotation.z=0; ring.position.set(0,H*.5,D/2+.01); g.add(ring);
+    const glass=new THREE.Mesh(new THREE.CylinderGeometry(Math.min(W,H)*.22,Math.min(W,H)*.22,.035,40),mat(0x2a3238,{roughness:.1}));
+    glass.rotation.x=Math.PI/2; glass.position.set(0,H*.5,D/2+.012); g.add(glass);
+    add(W*.9,.08,.02,0,H-.08,D/2+.005,mat(0xdcdcdc));
   } else if (it.t==='rug'){
     add(W,Math.max(H,.01),D,0,Math.max(H,.01)/2,0).castShadow=false;
   } else if (it.t==='plant'){

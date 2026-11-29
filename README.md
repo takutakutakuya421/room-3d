@@ -5,4 +5,4 @@
   - 追加：`items` に `{id,t,n,w,d,h,c,x,z,r,rev}` を足す（w/d/hはcm、x/zはm、rは度）
   - 移動・変更：同じidで `rev` を1つ上げる（各スマホの配置より優先される）
   - 削除：同じidで `"del":true` と `rev` を上げる
-- t（形）：bed / sofa / table / chair / tv / tvstand（w=TV幅・d=土台奥行・h=TV上端） / rug / plant / box
+- t（形）：bed / sofa / table / chair / tv / tvstand（w=TV幅・d=土台奥行・h=TV上端） / drum（ドラム式洗濯機） / rug / plant / box
