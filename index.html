@@ -182,7 +182,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xf6f4ef);
 const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;   // 影はなし（11/29 拓矢さん）
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('view').appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
@@ -191,7 +191,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d0c0, 1.5));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(ROOM_W/2 + 3, 8, ROOM_D + 2);
 sun.target.position.set(ROOM_W/2, 0, ROOM_D/2);
-sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
+sun.castShadow = false; sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera, {left:-7,right:7,top:7,bottom:-7,near:1,far:25});
 scene.add(sun, sun.target);
 
