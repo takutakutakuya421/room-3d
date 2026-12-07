@@ -56,7 +56,7 @@
    "d": 48,
    "h": 120,
    "c": "#f2f1ee",
-   "rev": 2,
+   "rev": 3,
    "url": "https://www.amazon.co.jp/dp/B0924R6JSQ",
    "memo": "テレビ幅122.8cm（OLED55B1PJA）／スタンド 幅70×奥行48×高さ110〜169cm・白。テレビ上端120cmで仮置き",
    "pos": {
@@ -65,7 +65,8 @@
      "z": 4.25,
      "r": 90
     }
-   }
+   },
+   "model": "models/lgoled55.glb"
   },
   {
    "id": "na-lx127fl",
@@ -75,7 +76,7 @@
    "d": 73.2,
    "h": 106,
    "c": "#f1f1ef",
-   "rev": 2,
+   "rev": 3,
    "url": "https://panasonic.jp/wash/products/NA-LX127FL.html",
    "memo": "幅63.9（ホース除く60.4）×奥行73.2×高さ106cm。上に30cm以上の空きが必要",
    "pos": {
@@ -84,7 +85,8 @@
      "z": 0.46,
      "r": 0
     }
-   }
+   },
+   "model": "models/na-lx127fl.glb"
   },
   {
    "id": "landelutz-q",
@@ -96,7 +98,7 @@
    "hb": 80,
    "c": "#e9e6df",
    "fc": "#f4f3ef",
-   "rev": 3,
+   "rev": 4,
    "url": "https://e-kinoshita.net/SHOP/500041002.html",
    "memo": "幅166×奥行209×高さ80cm（フレームのみ・縦開き）。色：ホワイト",
    "pos": {
@@ -105,7 +107,8 @@
      "z": 6.69,
      "r": 180
     }
-   }
+   },
+   "model": "models/landelutz-q.glb"
   }
  ]
 }
